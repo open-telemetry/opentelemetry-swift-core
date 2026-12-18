@@ -147,6 +147,22 @@ class W3CTraceContextPropagatorTest: XCTestCase {
     XCTAssertEqual(httpTraceContext.extract(carrier: carrier, getter: getter), SpanContext.createFromRemoteParent(traceId: traceId, spanId: spanId, traceFlags: TraceFlags(), traceState: traceState_not_default))
   }
 
+  func testExtract_InvalidVersionCharacter() {
+    // A length-conformant traceparent whose version field contains a non-hex
+    // character must be rejected with nil. Previously the propagator
+    // force-unwrapped UInt8(_:radix:) on the version characters and trapped
+    // (Swift runtime fatal error, SIGTRAP) when called with this input.
+    var invalidHeaders = [String: String]()
+    invalidHeaders[W3CTraceContextPropagator.traceparent] = "0Z-" + traceId_base16 + "-" + spanId_base16 + "-01"
+    XCTAssertNil(httpTraceContext.extract(carrier: invalidHeaders, getter: getter))
+  }
+
+  func testExtract_InvalidVersionCharacter_FirstChar() {
+    var invalidHeaders = [String: String]()
+    invalidHeaders[W3CTraceContextPropagator.traceparent] = "Z0-" + traceId_base16 + "-" + spanId_base16 + "-01"
+    XCTAssertNil(httpTraceContext.extract(carrier: invalidHeaders, getter: getter))
+  }
+
   func testExtract_InvalidTraceId() {
     var invalidHeaders = [String: String]()
     invalidHeaders[W3CTraceContextPropagator.traceparent] = "00-" + "abcdefghijklmnopabcdefghijklmnop" + "-" + spanId_base16 + "-01"
